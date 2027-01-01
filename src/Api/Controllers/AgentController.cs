@@ -71,6 +71,12 @@ public class AgentController : ControllerBase
                 ?? "http://localhost:8000";
 
             var httpClient = _httpClientFactory.CreateClient();
+            var timeoutSeconds = int.TryParse(
+                Environment.GetEnvironmentVariable("AGENT_REQUEST_TIMEOUT_SECONDS"),
+                out var configuredTimeout)
+                ? Math.Clamp(configuredTimeout, 30, 600)
+                : 300;
+            httpClient.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
             var requestPayload = new
             {
                 message = request.Message,
@@ -145,6 +151,17 @@ public class AgentController : ControllerBase
                 Reply: reply,
                 ToolInvocations: toolsInvoked,
                 CreatedAt: DateTime.UtcNow
+            ));
+        }
+        catch (TaskCanceledException ex) when (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Agent request timed out");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse(
+                TraceId: HttpContext.TraceIdentifier,
+                Error: new ErrorDetails(
+                    Code: "AGENT_UNAVAILABLE",
+                    Message: "The agent did not respond before the configured timeout"
+                )
             ));
         }
         catch (HttpRequestException ex)

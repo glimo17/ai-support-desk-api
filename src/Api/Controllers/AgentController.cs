@@ -66,8 +66,8 @@ public class AgentController : ControllerBase
         try
         {
             // Call the Python agent service
-            var agentBaseUrl = _configuration["AgentService:BaseUrl"] 
-                ?? Environment.GetEnvironmentVariable("AGENT_BASE_URL") 
+            var agentBaseUrl = Environment.GetEnvironmentVariable("AGENT_BASE_URL")
+                ?? _configuration["AgentService:BaseUrl"]
                 ?? "http://localhost:8000";
 
             var httpClient = _httpClientFactory.CreateClient();
@@ -81,7 +81,7 @@ public class AgentController : ControllerBase
             var json = JsonSerializer.Serialize(requestPayload);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await httpClient.PostAsync($"{agentBaseUrl}/agent/turns", content);
+            var response = await httpClient.PostAsync($"{agentBaseUrl}/api/v1/agent/turns", content);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -101,18 +101,18 @@ public class AgentController : ControllerBase
 
             var toolsInvoked = new List<ToolInvocation>();
 
-            if (agentResponse.TryGetProperty("tools_invoked", out var toolsArray))
+            if (agentResponse.TryGetProperty("tool_invocations", out var toolsArray))
             {
                 foreach (var tool in toolsArray.EnumerateArray())
                 {
                     var toolName = tool.GetProperty("tool_name").GetString() ?? "";
-                    var arguments = tool.GetProperty("arguments").GetRawText();
-                    var result = tool.GetProperty("result").GetRawText();
+                    var arguments = tool.GetProperty("arguments").GetString() ?? "";
+                    var resultSummary = tool.GetProperty("result_summary").GetString() ?? "";
 
                     toolsInvoked.Add(new ToolInvocation(
                         ToolName: toolName,
                         Arguments: arguments,
-                        Result: result
+                        ResultSummary: resultSummary
                     ));
 
                     // Store tool invocation in database
@@ -122,7 +122,7 @@ public class AgentController : ControllerBase
                         ConversationId = request.ConversationId,
                         ToolName = toolName,
                         Arguments = arguments,
-                        Result = result,
+                        Result = resultSummary,
                         CreatedAt = DateTime.UtcNow
                     };
 
@@ -132,7 +132,7 @@ public class AgentController : ControllerBase
                 await _context.SaveChangesAsync();
             }
 
-            var agentResponseText = agentResponse.GetProperty("response").GetString() ?? "";
+            var reply = agentResponse.GetProperty("reply").GetString() ?? "";
 
             _logger.LogInformation(
                 "Agent turn completed for conversation {ConversationId}, invoked {ToolCount} tools",
@@ -141,8 +141,10 @@ public class AgentController : ControllerBase
             );
 
             return Ok(new AgentTurnResponse(
-                Response: agentResponseText,
-                ToolsInvoked: toolsInvoked
+                ConversationId: request.ConversationId,
+                Reply: reply,
+                ToolInvocations: toolsInvoked,
+                CreatedAt: DateTime.UtcNow
             ));
         }
         catch (HttpRequestException ex)

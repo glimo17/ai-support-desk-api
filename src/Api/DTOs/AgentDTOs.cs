@@ -9,12 +9,14 @@ public record AgentTurnRequest(
 public record ToolInvocation(
     string ToolName,
     string Arguments,
-    string Result
+    string ResultSummary
 );
 
 public record AgentTurnResponse(
-    string Response,
-    List<ToolInvocation> ToolsInvoked
+    Guid ConversationId,
+    string Reply,
+    List<ToolInvocation> ToolInvocations,
+    DateTime CreatedAt
 );
 
 public record AgentLogResponse(

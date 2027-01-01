@@ -10,10 +10,26 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container
 builder.Services.AddControllers();
 
-// Configure Database
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? Environment.GetEnvironmentVariable("POSTGRES_CONNECTION_STRING")
-    ?? "Host=localhost;Port=5432;Database=supportdesk;Username=postgres;Password=postgres";
+// Configure Database - Build connection string from environment variables or appsettings.json
+var postgresHost = Environment.GetEnvironmentVariable("POSTGRES_HOST");
+var postgresPort = Environment.GetEnvironmentVariable("POSTGRES_PORT") ?? "5432";
+var postgresDb = Environment.GetEnvironmentVariable("POSTGRES_DB");
+var postgresUser = Environment.GetEnvironmentVariable("POSTGRES_USER");
+var postgresPassword = Environment.GetEnvironmentVariable("POSTGRES_PASSWORD");
+
+string connectionString;
+if (!string.IsNullOrEmpty(postgresHost) && !string.IsNullOrEmpty(postgresDb) && 
+    !string.IsNullOrEmpty(postgresUser) && !string.IsNullOrEmpty(postgresPassword))
+{
+    // Use environment variables (Docker)
+    connectionString = $"Host={postgresHost};Port={postgresPort};Database={postgresDb};Username={postgresUser};Password={postgresPassword}";
+}
+else
+{
+    // Fallback to appsettings.json (local development)
+    connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? "Host=localhost;Port=5432;Database=supportdesk;Username=postgres;Password=postgres";
+}
 
 builder.Services.AddDbContext<SupportDeskDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -78,6 +94,43 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Run database migrations automatically
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<SupportDeskDbContext>();
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        
+        logger.LogInformation("Running database migrations...");
+        context.Database.Migrate();
+        logger.LogInformation("Database migrations completed successfully");
+        
+        // Seed demo data if database is empty
+        if (!context.Users.Any())
+        {
+            logger.LogInformation("Seeding demo user...");
+            context.Users.Add(new Api.Entities.User
+            {
+                Id = Guid.Parse("550e8400-e29b-41d4-a716-446655440001"),
+                Name = "Demo User",
+                Email = "demo@example.com",
+                Role = "User",
+                CreatedAt = DateTime.UtcNow
+            });
+            context.SaveChanges();
+            logger.LogInformation("Demo user seeded successfully");
+        }
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while migrating the database");
+        throw;
+    }
+}
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())

@@ -133,7 +133,7 @@ namespace Api.Migrations
                     b.HasData(
                         new
                         {
-                            Id = new Guid("00000000-0000-0000-0000-000000000001"),
+                            Id = new Guid("550e8400-e29b-41d4-a716-446655440001"),
                             CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "demo@example.com",
                             Name = "Demo User",

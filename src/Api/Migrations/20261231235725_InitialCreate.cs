@@ -69,7 +69,7 @@ namespace Api.Migrations
             migrationBuilder.InsertData(
                 table: "Users",
                 columns: new[] { "Id", "CreatedAt", "Email", "Name", "Role" },
-                values: new object[] { new Guid("00000000-0000-0000-0000-000000000001"), new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "demo@example.com", "Demo User", "user" });
+                values: new object[] { new Guid("550e8400-e29b-41d4-a716-446655440001"), new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "demo@example.com", "Demo User", "user" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AgentLogs_ConversationId",

@@ -60,7 +60,7 @@ public class SupportDeskDbContext : DbContext
         });
 
         // Seed demo user
-        var demoUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var demoUserId = Guid.Parse("550e8400-e29b-41d4-a716-446655440001");
         modelBuilder.Entity<User>().HasData(
             new User
             {

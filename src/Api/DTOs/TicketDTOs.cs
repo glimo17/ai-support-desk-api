@@ -3,9 +3,9 @@ namespace Api.DTOs;
 public record CreateTicketRequest(
     string Title,
     string Description,
-    string Status,
     string Priority,
-    Guid UserId
+    Guid UserId,
+    string Status = "Open"
 );
 
 public record UpdateTicketStatusRequest(
